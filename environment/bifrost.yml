@@ -1,0 +1,5 @@
+# Graph construction and querying (steps 1-3).
+name: bifrost_env
+channels: [conda-forge, bioconda]
+dependencies:
+  - bifrost      # pin the version used

@@ -1,0 +1,50 @@
+# ---------------------------------------------------------------------------
+# Pipeline outputs. None of these belong in version control: the presence/
+# absence table alone is ~55 GB for this cohort.
+# ---------------------------------------------------------------------------
+
+# graph
+*.gfa
+*.gfa.gz
+*.bfi
+*.bfg_colors
+
+# unitigs and presence/absence
+unitigs_*.fa
+unitig_query_*.tsv
+unitig_query_*.tsv.gz
+
+# distances (129 MB for 5,468 isolates - deposit, don't commit)
+*.phylip
+
+# assemblies
+contigs_qc_filtered/
+*.fna
+*.fasta
+
+# trees and derived data
+# NOTE: the final rooted tree IS worth releasing - deposit it with the paper
+# and remove the exclusion below if you want it in the repo.
+unitig_tree_*.nwk
+tree_data_*.json
+
+# figures
+*.html
+*.png
+*.pdf
+*.svg
+
+# logs and scheduler output
+*.out
+*.err
+slurm-*.out
+
+# backups
+*.bak
+*.bak-*
+
+# python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
