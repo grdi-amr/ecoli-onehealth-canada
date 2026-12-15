@@ -2,4 +2,4 @@
 name: bifrost_env
 channels: [conda-forge, bioconda]
 dependencies:
-  - bifrost      # pin the version used
+  - bifrost=1.3.5

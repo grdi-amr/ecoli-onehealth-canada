@@ -13,8 +13,8 @@ echo "=== $(date '+%F %H:%M:%S') start (cohort $COHORT) ==="
 ./03_distances/run_distances.sh
 ./04_tree/build_nj.sh
 
-echo "$(date '+%H:%M:%S') Step 6: midpoint root"
-"$PYTHON" 04_tree/root_and_relabel.py --in "$TREE_NWK" --out "$TREE_ROOTED"
+echo "$(date '+%H:%M:%S') Step 6: relabel, midpoint root, build figure JSON"
+"$PYTHON" 04_tree/build_tree_data_5468.py
 
 echo "$(date '+%H:%M:%S') Step 7: tree-height clusters"
 "$PYTHON" 05_clusters/build_tree_height_clusters.py
