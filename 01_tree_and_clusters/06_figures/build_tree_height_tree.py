@@ -526,7 +526,7 @@ leg.innerHTML = `
   <div class="leg-section clu-legend-section">
     <h4>Cluster (tree-height k&thinsp;=&thinsp;20)</h4>
     <div class="clu-grid">${{cluRows}}</div>
-    <div style="margin-top:4px;color:#bbb;font-size:9px">Grey: TC09-TC20 (&lt;20 isolates each)</div>
+    <div style="margin-top:4px;color:#bbb;font-size:9px">Grey: TC14-TC20 (&lt;10 isolates each)</div>
   </div>
 `;
 

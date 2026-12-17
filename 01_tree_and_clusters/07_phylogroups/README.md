@@ -99,7 +99,7 @@ warning is easy to miss.
 
 | Tool | Version |
 |------|---------|
-| EzClermont | *(fill in: `ezclermont --version`)* |
+| EzClermont | 1.0.0 |
 
 Reference: Waters NR, Abram F, Brennan F, Holmes A, Pritchard L. Easy
 phylotyping of *Escherichia coli* via the EzClermont web app and command-line
