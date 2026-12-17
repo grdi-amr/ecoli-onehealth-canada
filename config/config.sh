@@ -10,8 +10,10 @@
 COHORT=5468                      # number of isolates; used in output filenames
 
 # --- directories -----------------------------------------------------------
-# BASE is the analysis root. Override by exporting ECOLI_BASE before sourcing.
-BASE="${ECOLI_BASE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+# BASE is the ANALYSIS DATA root: the directory holding bifrost_snp_*,
+# contigs_qc_filtered/, tree_height_clusters/ and the metadata. It is NOT
+# this repository. Set ECOLI_BASE to your own data root before sourcing.
+BASE="${ECOLI_BASE:-$HOME/ecoli_analysis}"
 
 ASSEMBLY_DIR="${ECOLI_ASSEMBLY_DIR:-$BASE/contigs_qc_filtered}"
 WORK_DIR="${ECOLI_WORK_DIR:-$BASE/bifrost_snp_${COHORT}}"
