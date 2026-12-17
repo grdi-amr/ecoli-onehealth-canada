@@ -30,6 +30,7 @@ Each folder is a self-contained stage with its own README. They share
 | [`04_prophage/`](04_prophage/) | PHASTER prophage detection, cross-sector sharing, prophage × AMR co-occurrence | §2.x |
 | [`05_gwas/`](05_gwas/) | Sector-associated unitigs, annotation against reference genomes | §2.5 |
 | [`06_virulence/`](06_virulence/) | Virulence factor detection and categorisation | §2.x |
+| [`07_source_ecology/`](07_source_ecology/) | Source composition per tree-height cluster, chi-square enrichment, Figure 2 | §2.x |
 
 *(Fill in the Methods section numbers so a reader can go from a section of the
 paper straight to the code that produced it.)*
@@ -49,6 +50,11 @@ the metadata.
 
 `config/config.sh` holds paths and parameters. No script should contain an
 absolute path of its own.
+
+Output locations differ by module: `01_tree_and_clusters/` and
+`07_source_ecology/` write under `tree_height_clusters/`, while the manuscript
+figures are collected in `one_health_amr/figures/`. Figure 2 spans both, plus
+`pyseer/publication_figures/`; its README lists all three.
 
 ---
 
@@ -99,7 +105,7 @@ pipeline. See that module's README for expected results.
 
 *(Choose one before release.)*
 
-- **At submission** — "All code is available at https://github.com/ORG/REPO."
+- **At submission** — "All code is available at https://github.com/grdi-amr/ecoli-onehealth-canada."
 - **At acceptance with a DOI** — create a GitHub release, link the repository
   to Zenodo, and cite the minted DOI here. Journals increasingly prefer this,
   since a DOI is immutable where a branch is not.

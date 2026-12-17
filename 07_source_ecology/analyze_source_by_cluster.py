@@ -14,6 +14,10 @@ Tables:
   source_proportions.tsv     row-normalised proportions
   source_enrichment.tsv      dominant source, purity %, chi-sq residuals
 """
+import argparse
+import os
+import sys
+
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -24,9 +28,47 @@ import matplotlib.colors as mcolors
 from scipy.stats import chi2_contingency
 from pathlib import Path
 
-BASE      = Path("/Drives/O/USERS/gwajnber/ecoli_analysis")
-OUT       = BASE / "tree_height_clusters"
-STEC_DIR  = BASE / "food_water_stec/results"
+ap = argparse.ArgumentParser(
+    description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+ap.add_argument("--base", default=os.environ.get(
+    "ECOLI_BASE", os.path.expanduser("~/ecoli_analysis")),
+    help="analysis data root (default: $ECOLI_BASE)")
+ap.add_argument("--clusters", default=None,
+                help="cluster_assignments.tsv (default: <base>/tree_height_clusters/)")
+ap.add_argument("--out", default=None,
+                help="where the tables and figures are written (default: "
+                     "<base>/tree_height_clusters). Point this at a scratch "
+                     "directory to regenerate the tables without overwriting "
+                     "the published ones, then diff the two.")
+ap.add_argument("--target-k", type=int, default=int(os.environ.get("TARGET_K", 20)),
+                help="number of tree-height clusters (default: $TARGET_K or 20)")
+args = ap.parse_args()
+
+BASE = Path(args.base)
+if not BASE.is_dir():
+    raise SystemExit(f"ERROR: analysis data root does not exist:\n  {BASE}\n"
+                     "Set ECOLI_BASE or pass --base.")
+OUT  = Path(args.out) if args.out else BASE / "tree_height_clusters"
+OUT.mkdir(parents=True, exist_ok=True)
+
+CLUSTERS_TSV = (Path(args.clusters) if args.clusters
+                else BASE / "tree_height_clusters" / "cluster_assignments.tsv")
+# Renamed when CIPARS became CSNIP; the old human_cipars_metadata.csv is gone.
+HUMAN_META = BASE / "human_cipars" / "human_csnip_metadata.csv"
+S1_META    = BASE / "pyseer" / "publication_figures" / "supp_table_S1_metadata_5468.csv"
+WGS_META   = BASE / "wgs_escherichia_metadata.csv"
+# Likewise renamed from PRJNA287560.txt. Tab-separated; one FWSEC id per row
+# alongside its GCA/GCF and SRR accessions.
+STEC_TABLE = BASE / "PRJNA287560_stec.txt"
+
+
+def require(path, what):
+    """Exit with a readable message rather than a bare traceback."""
+    if not Path(path).exists():
+        sys.exit(f"ERROR: {what} not found:\n  {path}\n"
+                 f"Set ECOLI_BASE (currently {BASE}) or pass --base.")
+    return path
+
 
 SEC_COLOR = {
     "Food":          "#E69F00",
@@ -46,10 +88,11 @@ CLU_PALETTE = [
 
 # ── 1. Load and merge data ────────────────────────────────────────────────────
 print("Loading data...")
-clu   = pd.read_csv(OUT / "cluster_assignments.tsv", sep='\t').dropna(subset=['isolate_id'])
-hum   = pd.read_csv(BASE / "human_cipars/human_cipars_metadata.csv", dtype=str)
-meta  = pd.read_csv(BASE / "pyseer/publication_figures/supp_table_S1_metadata_5468.csv", dtype=str)
-wgs   = pd.read_csv(BASE / "wgs_escherichia_metadata.csv", dtype=str)
+clu   = pd.read_csv(require(CLUSTERS_TSV, "cluster assignments"),
+                    sep='\t').dropna(subset=['isolate_id'])
+hum   = pd.read_csv(require(HUMAN_META, "human CSNIP metadata"), dtype=str)
+meta  = pd.read_csv(require(S1_META, "Supplementary Table S1 metadata"), dtype=str)
+wgs   = pd.read_csv(require(WGS_META, "WGS Escherichia metadata"), dtype=str)
 
 # SRR → nmlpid (CIPARS human) — tree uses SRR IDs; metadata CSV uses NML PIDs
 srr_to_nml = dict(zip(hum['srr_run'], hum['nmlpid']))
@@ -83,7 +126,7 @@ merged['sector'] = merged['sector'].fillna('Unknown')
 # STEC: tree uses GCA/SRR IDs, metadata uses FWSEC IDs — build mapping
 import re as _re
 stec_gca2fwsec = {}
-with open(BASE / "PRJNA287560.txt") as _f:
+with open(require(STEC_TABLE, "STEC accession table")) as _f:
     for _line in _f:
         _parts = _re.split(r"\t", _line.strip())
         _fwsec = next((p for p in _parts if p.startswith("FWSEC")), None)
@@ -115,7 +158,7 @@ print(f"  Matched to metadata: {n_matched}/{len(merged)}")
 print(f"  Source breakdown:\n{merged['sector'].value_counts().to_string()}")
 
 # ── 2. Contingency table ──────────────────────────────────────────────────────
-clusters = [f"TC{i:02d}" for i in range(1, 21)]
+clusters = [f"TC{i:02d}" for i in range(1, args.target_k + 1)]
 counts   = (merged.groupby(['tree_cluster_id','sector'])
                   .size().unstack(fill_value=0)
                   .reindex(index=clusters, fill_value=0))
@@ -264,6 +307,6 @@ fig.savefig(OUT / "source_purity.pdf", dpi=150)
 fig.savefig(OUT / "source_purity.png", dpi=150)
 plt.close()
 
-print(f"\nAll figures saved to: {OUT}")
+print(f"\nAll tables and figures saved to: {OUT}")
 print("\nEnrichment summary:")
 print(enrich_df[['cluster_id','n_isolates','dominant_source','dominant_pct']].to_string(index=False))

@@ -5,6 +5,10 @@ Panel A: 100% stacked source-proportion bar chart (TC01–TC20)
 Panel B: Chi-square standardised residuals heatmap
 """
 
+import argparse
+import os
+import sys
+
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -16,9 +20,45 @@ from matplotlib.colors import TwoSlopeNorm
 from scipy.stats import chi2_contingency
 from pathlib import Path
 
-DATA = Path('/Drives/O/USERS/gwajnber/ecoli_analysis/tree_height_clusters')
-FIG  = Path('/Drives/O/USERS/gwajnber/ecoli_analysis/one_health_amr/figures')
-FIG.mkdir(exist_ok=True)
+ap = argparse.ArgumentParser(
+    description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+ap.add_argument("--base", default=os.environ.get(
+    "ECOLI_BASE", os.path.expanduser("~/ecoli_analysis")),
+    help="analysis data root (default: $ECOLI_BASE)")
+ap.add_argument("--data", default=None,
+                help="directory holding the source_*.tsv tables "
+                     "(default: <base>/tree_height_clusters)")
+ap.add_argument("--out", default=None,
+                help="where the figure is written "
+                     "(default: <base>/one_health_amr/figures)")
+ap.add_argument("--cluster-table", default=None,
+                help="supplementary table supplying the per-cluster isolate "
+                     "counts shown as n= (default: <base>/pyseer/"
+                     "publication_figures/" + "Supplementary_Table_S9_TC_Cluster_STs.tsv). "
+                     "Renaming that table in the manuscript means renaming it here too.")
+ap.add_argument("--target-k", type=int, default=int(os.environ.get("TARGET_K", 20)),
+                help="number of tree-height clusters (default: $TARGET_K or 20)")
+args = ap.parse_args()
+
+BASE = Path(args.base)
+if not BASE.is_dir():
+    raise SystemExit(f"ERROR: analysis data root does not exist:\n  {BASE}\n"
+                     "Set ECOLI_BASE or pass --base.")
+DATA = Path(args.data) if args.data else BASE / "tree_height_clusters"
+FIG  = Path(args.out) if args.out else BASE / "one_health_amr" / "figures"
+CLUSTER_TABLE = (Path(args.cluster_table) if args.cluster_table else
+                 BASE / "pyseer" / "publication_figures" /
+                 "Supplementary_Table_S9_TC_Cluster_STs.tsv")
+FIG.mkdir(parents=True, exist_ok=True)
+
+
+def require(path, what):
+    """Exit with a readable message rather than a bare traceback."""
+    if not Path(path).exists():
+        sys.exit(f"ERROR: {what} not found:\n  {path}\n"
+                 f"Set ECOLI_BASE (currently {BASE}) or pass --base.")
+    return path
+
 
 # ── Palette & order ────────────────────────────────────────────────────────────
 SEC_COLOR = {
@@ -28,27 +68,44 @@ SEC_COLOR = {
     'Environmental': '#56B4E9',
 }
 SEC_ORDER = ['Food', 'Animal', 'Human', 'Environmental']
-CLUSTERS  = [f'TC{i:02d}' for i in range(1, 21)]
+CLUSTERS  = [f'TC{i:02d}' for i in range(1, args.target_k + 1)]
 
 # ── Load data ──────────────────────────────────────────────────────────────────
-props  = pd.read_csv(DATA / 'source_proportions.tsv', sep='\t', index_col=0)
-counts = pd.read_csv(DATA / 'source_by_cluster.tsv',  sep='\t', index_col=0)
-enrich = pd.read_csv(DATA / 'source_enrichment.tsv',  sep='\t')
+props  = pd.read_csv(require(DATA / 'source_proportions.tsv', "source proportions"),
+                     sep='\t', index_col=0)
+counts = pd.read_csv(require(DATA / 'source_by_cluster.tsv', "source counts"),
+                     sep='\t', index_col=0)
+enrich = pd.read_csv(require(DATA / 'source_enrichment.tsv', "source enrichment"),
+                     sep='\t')
 
 for sec in SEC_ORDER:
     if sec not in props.columns:  props[sec] = 0.0
     if sec not in counts.columns: counts[sec] = 0
 
-# ── Authoritative isolate counts from Supplementary Table S9 ──────────────────
-s9 = pd.read_csv(
-    '/Drives/O/USERS/gwajnber/ecoli_analysis/pyseer/publication_figures/'
-    'Supplementary_Table_S9_TC_Cluster_STs.tsv',
-    sep='\t', index_col=0
-)
+# ── Authoritative isolate counts from the supplementary cluster table ────────
+s9 = pd.read_csv(require(CLUSTER_TABLE, "supplementary cluster table"),
+                 sep='\t', index_col=0)
 totals = s9['N isolates'].reindex(CLUSTERS).fillna(0).astype(int)
 
+# Panel A and B label every cluster with n= from the table above, but draw the
+# bars and residuals from source_by_cluster.tsv. Nothing keeps the two in step,
+# so compare them rather than trust them: a silent disagreement would publish a
+# figure whose labels contradict its own data.
+_row_totals = counts.sum(axis=1).reindex(CLUSTERS).fillna(0).astype(int)
+_mismatch = [c for c in CLUSTERS if totals[c] != _row_totals[c]]
+if _mismatch:
+    _lines = "\n".join(
+        f"    {c}: table says {totals[c]}, source_by_cluster.tsv has {_row_totals[c]}"
+        for c in _mismatch)
+    sys.exit(
+        f"ERROR: {len(_mismatch)} cluster(s) disagree between\n"
+        f"  {CLUSTER_TABLE}\n  and {DATA / 'source_by_cluster.tsv'}:\n{_lines}\n"
+        "Regenerate the tables with analyze_source_by_cluster.py, or point "
+        "--cluster-table at the matching version.")
+
 # ── Chi-square residuals ───────────────────────────────────────────────────────
-ct = counts[SEC_ORDER].loc[counts.sum(axis=1) > 0]
+ct = counts[SEC_ORDER]
+ct = ct.loc[ct.sum(axis=1) > 0]   # drop clusters with no known-sector isolate
 chi2_val, _, _, expected = chi2_contingency(ct.values)
 resid = (ct.values - expected) / np.sqrt(expected)
 resid_df    = pd.DataFrame(resid, index=ct.index, columns=ct.columns)
