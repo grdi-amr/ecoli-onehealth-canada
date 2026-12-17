@@ -3,11 +3,9 @@
 Verify that the tree-height clusters really are a single horizontal cut of the
 tree at the stated threshold.
 
-Reviewer question (C. Laing): "Are the clusters properly defined by height?"
-
-Being monophyletic is NOT enough to answer this. A set of clades picked at
-assorted depths would also be monophyletic. A height cut makes a stronger
-claim: there is one threshold t such that
+Monophyly alone does not establish this: a set of clades picked at assorted
+depths would also be monophyletic. A height cut makes a stronger claim: there
+is one threshold t such that
 
     depth(cluster root)        >= t     for every cluster
     depth(parent of that root) <  t     for every cluster

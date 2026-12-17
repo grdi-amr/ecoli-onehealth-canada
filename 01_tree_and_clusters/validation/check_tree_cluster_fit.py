@@ -236,7 +236,7 @@ def main():
         write_itol(args.itol_colors, mrca_nodes, sizes, args.min_size, tree)
         print(f"\n  wrote iTOL TREE_COLORS file: {args.itol_colors}")
         print("  Drag it onto the iTOL tree to colour each cluster's branches and")
-        print("  shade its wedge, which is what the reviewer is asking for.")
+        print("  shade its wedge.")
 
     print()
     ok = bool(common) and not broken and not impure
