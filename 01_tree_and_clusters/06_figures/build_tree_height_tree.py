@@ -119,7 +119,23 @@ print(f"Palette: {_pi} clusters coloured (>= {MIN_CLUSTER_SIZE} isolates), "
 
 
 cluster_map_js   = "{" + ",".join(f'"{k}":"{v}"' for k,v in isolate_to_cluster.items()) + "}"
-cluster_color_js = "{" + ",".join(f'"{cid}":"{col}"' for cid,col in color_for.items()) + "}"
+# --- legend: one grey entry for the small clusters --------------------------
+_tc_coloured = [c for c in cluster_ids if color_for[c] != SMALL_CLUSTER_GREY]
+_tc_grey     = [c for c in cluster_ids if color_for[c] == SMALL_CLUSTER_GREY]
+
+color_for_legend = dict(color_for)
+if len(_tc_grey) > 1:
+    _grey_label = f"{_tc_grey[0]}\u2013{_tc_grey[-1]}"      # en dash
+    tc_legend_ids = _tc_coloured + [_grey_label]
+    color_for_legend[_grey_label] = SMALL_CLUSTER_GREY
+else:
+    tc_legend_ids = list(cluster_ids)
+
+tc_legend_js = "[" + ",".join(f'"{c}"' for c in tc_legend_ids) + "]"
+print(f"Legend: {len(_tc_coloured)} coloured clusters"
+      + (f" + 1 grey entry for {_tc_grey[0]}-{_tc_grey[-1]}" if len(_tc_grey) > 1 else ""))
+
+cluster_color_js = "{" + ",".join(f'"{cid}":"{col}"' for cid,col in color_for_legend.items()) + "}"
 cluster_label_js = "{" + ",".join(f'"{cid}":"{cid}"' for cid in cluster_ids) + "}"
 
 
@@ -491,8 +507,7 @@ svg.on("mousemove", e => {{ if (tip.style.display !== "none") posTip(e); }});
 
 // ── HTML LEGEND (interactive mode only) ──────────────────────────────────────
 const leg  = document.getElementById("legend");
-const clus = {json.dumps(cluster_ids)};
-
+const clus  = {json.dumps(tc_legend_ids)};
 const srcRows = Object.entries(SRC_LABEL)
   .filter(([k]) => k !== "?")
   .map(([k, v]) =>
@@ -525,6 +540,11 @@ const approxW = {{H: 11+5+46, A: 11+5+43, F: 11+5+30, E: 11+5+90}};
 const totalItemW = PUB_SOURCES.reduce((s,[k]) => s + approxW[k], 0)
                  + (PUB_SOURCES.length - 1) * ITEM_GAP;
 
+// width of one legend item, calibrated against the Source row's approxW
+const ITEM_GAP_SM = 16;
+const estW = t => SW + TX_GAP + Math.round(String(t).length * 6.4) + 6;
+const packStart = (items, gap) =>
+  CX - (items.reduce((s, t) => s + estW(t), 0) + (items.length - 1) * gap) / 2;
 const svgLegG = svg.append("g").attr("id","svg-legend").attr("display","none");
 
 svgLegG.append("text")
@@ -554,17 +574,15 @@ PUB_SOURCES.forEach(([k, v]) => {{
 
 
 // TC CLUSTER LEGEND (below Source legend)
-const TC_IDS = ["TC01","TC02","TC03","TC04","TC05","TC06","TC07","TC08",
-                "TC09","TC10","TC11","TC12","TC13","TC14","TC15","TC16",
-                "TC17","TC18","TC19","TC20"];
-const TC_COL_COUNT = 10;
+const TC_IDS = {tc_legend_js};
+const TC_COL_COUNT = 14;
 const TC_ITEM_W = 58;
-const TC_ROW_Y = 1049;
+const TC_ROW_Y = 1045;
 
 svgLegG.append("text")
-  .attr("x", CX - (TC_COL_COUNT * TC_ITEM_W) / 2)
+  .attr("x", CX)
   .attr("y", TC_ROW_Y)
-  .attr("text-anchor","start")
+  .attr("text-anchor","middle")
   .attr("font-family","Arial, Helvetica, sans-serif")
   .attr("font-size","11").attr("font-weight","bold")
   .attr("fill","#111").text("Cluster");
@@ -588,30 +606,28 @@ TC_IDS.forEach((cid, i) => {{
 const PHY_IDS = {phylo_ids_js};
 const PHY_ITEM_W  = 58;
 const PHY_COL_CNT = 10;
-const PHY_ROW_Y   = 993;
+const PHY_ROW_Y   = 1001;
 
 svgLegG.append("text")
-  .attr("x", CX - (PHY_COL_CNT * PHY_ITEM_W) / 2)
+  .attr("x", CX)
   .attr("y", PHY_ROW_Y)
-  .attr("text-anchor","start")
+  .attr("text-anchor","middle")
   .attr("font-family","Arial, Helvetica, sans-serif")
   .attr("font-size","11").attr("font-weight","bold")
   .attr("fill","#111").text("Phylogroup");
 
-PHY_IDS.forEach((pid, i) => {{
-  const row = Math.floor(i / PHY_COL_CNT);
-  const col = i % PHY_COL_CNT;
-  const px  = CX - (PHY_COL_CNT * PHY_ITEM_W) / 2 + col * PHY_ITEM_W;
-  const py  = PHY_ROW_Y + 14 + row * 18;
-  const pg  = svgLegG.append("g").attr("transform", `translate(${{px}},${{py}})`);
+let phx = packStart(PHY_IDS, ITEM_GAP_SM);
+PHY_IDS.forEach(pid => {{
+  const pg = svgLegG.append("g")
+    .attr("transform", `translate(${{phx}},${{PHY_ROW_Y + 16}})`);
   pg.append("rect").attr("width", SW).attr("height", SW).attr("rx", 2)
     .attr("fill", PHYLO_COLOR[pid] || "#ccc");
   pg.append("text")
     .attr("x", SW + TX_GAP).attr("y", SW - 1)
     .attr("font-family","Arial, Helvetica, sans-serif")
     .attr("font-size","10").attr("fill","#111").text(pid);
+  phx += estW(pid) + ITEM_GAP_SM;
 }});
-
 // ── LEGEND VISIBILITY (controls both HTML legend and SVG legend) ──────────────
 function updateLegendVisibility() {{
   const pubOn = document.body.classList.contains("pub-mode");
