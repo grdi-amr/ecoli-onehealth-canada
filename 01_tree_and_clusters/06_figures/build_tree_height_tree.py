@@ -117,6 +117,45 @@ cluster_map_js   = "{" + ",".join(f'"{k}":"{v}"' for k,v in isolate_to_cluster.i
 cluster_color_js = "{" + ",".join(f'"{cid}":"{col}"' for cid,col in color_for.items()) + "}"
 cluster_label_js = "{" + ",".join(f'"{cid}":"{cid}"' for cid in cluster_ids) + "}"
 
+
+# --- phylogroups (Clermont, via EzClermont) ---------------------------------
+PHYLO_TSV = BASE / "phylogroups" / "phylo_phylogroups.tsv"
+if not PHYLO_TSV.exists():
+    raise SystemExit(
+        f"phylogroup table not found: {PHYLO_TSV}\n"
+        "Run 07_phylogroups/run_ezclermont.sh and collect_phylogroups.py first."
+    )
+
+_phy_df = pd.read_csv(PHYLO_TSV, sep="\t", dtype=str)
+phylo_for = dict(zip(_phy_df["isolate_id"].astype(str),
+                     _phy_df["phylogroup"].astype(str)))
+print(f"Phylogroups: {len(phylo_for)} isolates, "
+      f"{len(set(phylo_for.values()))} distinct groups")
+
+PHYLO_PALETTE = {
+    "A":               "#4477AA",
+    "B1":              "#EE6677",
+    "B2":              "#228833",
+    "C":               "#CCBB44",
+    "D":               "#66CCEE",
+    "E":               "#AA3377",
+    "F":               "#EE8866",
+    "G":               "#BBCC33",
+    "U":               "#DDDDDD",
+    "U/cryptic":       "#999999",
+    "cryptic":         "#555555",
+    "EC_control_fail": "#000000",
+}
+_PHY_ORDER = list(PHYLO_PALETTE)
+phylo_ids = sorted(set(phylo_for.values()),
+                   key=lambda g: (_PHY_ORDER.index(g)
+                                  if g in _PHY_ORDER else len(_PHY_ORDER), g))
+phylo_color = {g: PHYLO_PALETTE.get(g, "#cccccc") for g in phylo_ids}
+
+phylo_map_js   = "{" + ",".join(f'"{k}":"{v}"' for k, v in phylo_for.items()) + "}"
+phylo_color_js = "{" + ",".join(f'"{g}":"{c}"' for g, c in phylo_color.items()) + "}"
+phylo_ids_js   = "[" + ",".join(f'"{g}"' for g in phylo_ids) + "]"
+
 html = f"""\
 <!DOCTYPE html>
 <html lang="en">
@@ -246,7 +285,7 @@ body {{
   <button onclick="exportPNG(600)">&#8615; PNG 600 dpi</button>
   <button id="pub-toggle" onclick="togglePubMode()">Publication mode: ON</button>
 </div>
-<svg id="chart" viewBox="0 0 1000 1060" preserveAspectRatio="xMidYMid meet"></svg>
+<svg id="chart" viewBox="0 0 1000 1110" preserveAspectRatio="xMidYMid meet"></svg>
 <div id="legend"></div>
 <div id="tooltip"></div>
 
@@ -261,16 +300,19 @@ const CLUSTER_MAP = {cluster_map_js};
 const CLU_COLOR   = {cluster_color_js};
 const CLU_LABEL   = {cluster_label_js};
 
+const PHYLO_MAP   = {phylo_map_js};
+const PHYLO_COLOR = {phylo_color_js};
 const SRC_COLOR = {{F:"#E69F00",A:"#009E73",E:"#56B4E9",H:"#0072B2","?":"#cccccc"}};
 const SRC_LABEL = {{F:"Food",A:"Animal",E:"Environmental",H:"Human","?":"Unknown"}};
 
 // ── LAYOUT (logical 1000×1000 canvas; CSS scales it) ─────────────────────────
 const W = 1000, H = 1000, CX = 500, CY = 500;
 // Tree radius + two annotation rings occupy ~87% of half-canvas (435/500)
-const R_TREE = 390;   // NJ tree leaves reach here
-const R_SRC  = 402;   // source ring inner edge
-const R_CLU  = 418;   // cluster ring inner edge  (source ring = 16 px)
-const R_LBL  = 436;   // cluster ring outer edge  (cluster ring = 18 px)
+const R_TREE = 378;   // NJ tree leaves reach here
+const R_SRC  = 390;   // source ring inner edge      (12 px)
+const R_PHY  = 404;   // phylogroup ring inner edge  (12 px)
+const R_CLU  = 418;   // cluster ring inner edge     (16 px)
+const R_LBL  = 436;   // cluster ring outer edge
 
 const svg = d3.select("#chart");
 const g   = svg.append("g").attr("transform", `translate(${{CX}},${{CY}})`);
@@ -344,11 +386,24 @@ function drawRingRuns(parentG, cssClass, ri, ro, arr, keyFn, colorFn) {{
 }}
 
 // ── SOURCE RING (inner) ────────────────────────────────────────────────────────
-drawRingRuns(g, "src-ring", R_SRC, R_CLU - 2, leaves, d => d.data.s, s => SRC_COLOR[s] || "#ccc");
+drawRingRuns(g, "src-ring", R_SRC, R_PHY - 2, leaves, d => d.data.s, s => SRC_COLOR[s] || "#ccc");
 g.append("g").attr("class","src-ring-events")
   .selectAll("path").data(leaves).join("path")
     .attr("class", d => `tip-ring tip-src tip-${{d.data.n}}`)
-    .attr("d", d => arcPath(R_SRC, R_CLU - 2, d.x, halfSpan))
+    .attr("d", d => arcPath(R_SRC, R_PHY - 2, d.x, halfSpan))
+    .attr("fill","transparent").attr("stroke","none")
+    .on("mousemove", (e,d) => showTip(e, d.data))
+    .on("mouseleave", hideTip)
+    .on("click", (e,d) => highlightClade(d));
+
+// --- PHYLOGROUP RING (middle, Clermont) ------------------------------------
+drawRingRuns(g, "phy-ring", R_PHY, R_CLU - 2, leaves,
+  d => PHYLO_MAP[d.data.n] || "__none__",
+  p => p === "__none__" ? "#e8e8e8" : (PHYLO_COLOR[p] || "#cccccc"));
+g.append("g").attr("class","phy-ring-events")
+  .selectAll("path").data(leaves).join("path")
+    .attr("class", d => `tip-ring tip-phy tip-${{d.data.n}}`)
+    .attr("d", d => arcPath(R_PHY, R_CLU - 2, d.x, halfSpan))
     .attr("fill","transparent").attr("stroke","none")
     .on("mousemove", (e,d) => showTip(e, d.data))
     .on("mouseleave", hideTip)
@@ -403,6 +458,8 @@ const tip = document.getElementById("tooltip");
 function showTip(event, d) {{
   const cid  = CLUSTER_MAP[d.n] || "—";
   const cCol = CLUSTER_MAP[d.n] ? CLU_COLOR[CLUSTER_MAP[d.n]] : "#ccc";
+  const phy  = PHYLO_MAP[d.n] || "—";
+  const pCol = PHYLO_MAP[d.n] ? (PHYLO_COLOR[PHYLO_MAP[d.n]] || "#ccc") : "#ccc";
   const src  = SRC_LABEL[d.s] || d.s;
   const st   = d.t === "Ot" ? "Other ST" : d.t === "Un" ? "Unknown ST" : d.t;
   tip.innerHTML = `
@@ -410,6 +467,7 @@ function showTip(event, d) {{
     <div class="divider"></div>
     <div class="row"><span class="sw" style="background:${{SRC_COLOR[d.s]||'#ccc'}}"></span><span>${{src}}</span></div>
     <div class="row"><span class="sw" style="background:${{cCol}}"></span><span>${{cid}}</span></div>
+    <div class="row"><span class="sw" style="background:${{pCol}}"></span><span>${{phy}}</span></div>
     <div class="row"><span style="color:#888;font-size:10px">ST: ${{st}}</span></div>
   `;
   tip.style.display = "block";
@@ -516,6 +574,35 @@ TC_IDS.forEach((cid, i) => {{
     .attr("x", SW + TX_GAP).attr("y", SW - 1)
     .attr("font-family","Arial, Helvetica, sans-serif")
     .attr("font-size","10").attr("fill","#111").text(cid);
+}});
+
+
+// --- PHYLOGROUP LEGEND (below the cluster legend) --------------------------
+const PHY_IDS = {phylo_ids_js};
+const PHY_ITEM_W  = 74;
+const PHY_COL_CNT = 10;
+const PHY_ROW_Y   = 1049;
+
+svgLegG.append("text")
+  .attr("x", CX - (PHY_COL_CNT * PHY_ITEM_W) / 2)
+  .attr("y", PHY_ROW_Y)
+  .attr("text-anchor","start")
+  .attr("font-family","Arial, Helvetica, sans-serif")
+  .attr("font-size","11").attr("font-weight","bold")
+  .attr("fill","#111").text("Phylogroup");
+
+PHY_IDS.forEach((pid, i) => {{
+  const row = Math.floor(i / PHY_COL_CNT);
+  const col = i % PHY_COL_CNT;
+  const px  = CX - (PHY_COL_CNT * PHY_ITEM_W) / 2 + col * PHY_ITEM_W;
+  const py  = PHY_ROW_Y + 14 + row * 18;
+  const pg  = svgLegG.append("g").attr("transform", `translate(${{px}},${{py}})`);
+  pg.append("rect").attr("width", SW).attr("height", SW).attr("rx", 2)
+    .attr("fill", PHYLO_COLOR[pid] || "#ccc");
+  pg.append("text")
+    .attr("x", SW + TX_GAP).attr("y", SW - 1)
+    .attr("font-family","Arial, Helvetica, sans-serif")
+    .attr("font-size","10").attr("fill","#111").text(pid);
 }});
 
 // ── LEGEND VISIBILITY (controls both HTML legend and SVG legend) ──────────────
