@@ -96,9 +96,14 @@ PALETTE = [
     "#56B4E9",  # sky blue
     "#F0E442",  # yellow
     "#8C564B",  # brown
+    "#332288",  # indigo     (Tol)
+    "#44AA99",  # teal       (Tol)
+    "#882255",  # wine       (Tol)
+    "#999933",  # olive      (Tol)
+    "#AA4499",  # purple     (Tol)
 ]
 SMALL_CLUSTER_GREY = "#BBBBBB"
-MIN_CLUSTER_SIZE   = 20
+MIN_CLUSTER_SIZE   = 10
 
 _cluster_sizes = df['tree_cluster_id'].astype(str).value_counts().to_dict()
 color_for = {}
