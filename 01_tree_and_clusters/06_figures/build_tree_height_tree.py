@@ -6,7 +6,7 @@ clusters (TC01–TC20).  Publication-quality version with SVG/PNG export.
 import os
 import json, pathlib, pandas as pd
 
-BASE         = pathlib.Path(os.environ.get("ECOLI_BASE", "/Drives/O/USERS/gwajnber/ecoli_analysis"))
+BASE         = pathlib.Path(os.environ.get("ECOLI_BASE", os.path.expanduser("~/ecoli_analysis")))
 TREE_JSON    = BASE / "tree_height_clusters/tree_data_5468.json"
 CLUSTERS_TSV = BASE / "tree_height_clusters/cluster_assignments.tsv"
 META_CSV     = BASE / "pyseer/publication_figures/supp_table_S1_metadata_5468.csv"
@@ -15,7 +15,7 @@ OUTPUT_HTML  = BASE / "tree_height_clusters/itol_tree_height_tree.html"
 # ── 1. Load tree ──────────────────────────────────────────────────────────────
 tree = json.load(open(TREE_JSON))
 
-# ── 1b. Patch sector codes from 5343 metadata ─────────────────────────────────
+# ── 1b. Patch sector codes from S1 metadata ───────────────────────────────────
 # tree_data_5468.json was built with correct sectors but patch again for safety.
 # CSNIP (SRR* IDs, 495) and STEC (SRR7947*/GCA*/GCF*, 56) leaves are not in
 # the NML-ID-keyed metadata CSV — they are left untouched (already set correctly).
@@ -131,6 +131,13 @@ if len(_tc_grey) > 1:
 else:
     tc_legend_ids = list(cluster_ids)
 
+_grey_note = ""
+if _tc_grey:
+    _grey_span = _tc_grey[0] if len(_tc_grey) == 1 else f"{_tc_grey[0]}-{_tc_grey[-1]}"
+    _grey_note = f"Grey: {_grey_span}"
+    if all(_cluster_sizes[c] < MIN_CLUSTER_SIZE for c in _tc_grey):
+        _grey_note += f" (&lt;{MIN_CLUSTER_SIZE} isolates each)"
+
 tc_legend_js = "[" + ",".join(f'"{c}"' for c in tc_legend_ids) + "]"
 print(f"Legend: {len(_tc_coloured)} coloured clusters"
       + (f" + 1 grey entry for {_tc_grey[0]}-{_tc_grey[-1]}" if len(_tc_grey) > 1 else ""))
@@ -199,9 +206,9 @@ body {{
 /* ── SVG canvas — fills window; slightly taller to hold inline legend ── */
 #chart {{
   display: block;
-  /* viewBox is 1000×1060; maintain that aspect ratio */
-  width:  min(100vw, calc(100vh * 1000 / 1060));
-  aspect-ratio: 1000 / 1060;
+  /* viewBox is 1000×1130; maintain that aspect ratio */
+  width:  min(100vw, calc(100vh * 1000 / 1130));
+  aspect-ratio: 1000 / 1130;
   cursor: default;
 }}
 
@@ -299,7 +306,7 @@ body {{
 <body>
 <div id="title-block">
   <strong>E. coli One Health – Tree-Height Clusters</strong>
-  5,468 isolates (4,749 non-human + 719 human) &middot; NJ tree from Bifrost unitig distances &middot; tree-height k&thinsp;=&thinsp;20 clusters
+  5,468 isolates (4,749 non-human + 719 human) &middot; NJ tree from Bifrost unitig distances &middot; tree-height k&thinsp;=&thinsp;{n_clusters} clusters
   <br><span id="hint">Hover tip for details &middot; Click to highlight clade</span>
 </div>
 <div id="ctrl-bar">
@@ -466,12 +473,8 @@ function highlightClade(leafNode) {{
   let anc = leafNode;
   while (anc.parent && anc.leaves().length < leaves.length * 0.03) anc = anc.parent;
   const keep = getDescendantLeaves(anc);
-  g.selectAll(".link").classed("dimmed", d => {{
-    const srcIn = keep.has(d.source.data.n);
-    const tgtIn = keep.has(d.target.data.n);
-    return !(srcIn || tgtIn ||
-      (d.source.data.n === undefined && d.target && keep.has(d.target.data.n)));
-  }});
+  const cladeNodes = new Set(anc.descendants());
+  g.selectAll(".link").classed("dimmed", d => !cladeNodes.has(d.target));
   g.selectAll(".tip-ring").classed("dimmed", d => !keep.has(d.data.n));
   g.selectAll(".ring-visible-group").classed("dimmed", true);
 }}
@@ -524,9 +527,9 @@ leg.innerHTML = `
     <div class="src-row-list">${{srcRows}}</div>
   </div>
   <div class="leg-section clu-legend-section">
-    <h4>Cluster (tree-height k&thinsp;=&thinsp;20)</h4>
+    <h4>Cluster (tree-height k&thinsp;=&thinsp;{n_clusters})</h4>
     <div class="clu-grid">${{cluRows}}</div>
-    <div style="margin-top:4px;color:#bbb;font-size:9px">Grey: TC14-TC20 (&lt;10 isolates each)</div>
+    <div style="margin-top:4px;color:#bbb;font-size:9px">{_grey_note}</div>
   </div>
 `;
 
@@ -650,8 +653,8 @@ function exportSVG() {{
 }}
 
 // ── PNG EXPORT (rasterise SVG via canvas) ─────────────────────────────────────
-// viewBox is 1000×1060; scale to requested dpi (baseline 96 dpi)
-const VB_W = 1000, VB_H = 1060;
+// viewBox is 1000×1130; scale to requested dpi (baseline 96 dpi)
+const VB_W = 1000, VB_H = 1130;
 function exportPNG(dpi = 300) {{
   const scale = dpi / 96;
   const pw = Math.round(VB_W * scale), ph = Math.round(VB_H * scale);

@@ -13,18 +13,24 @@ structure rather than an artefact of the unitig distance.
 
 ## Running
 
+From this directory, after steps 6 and 8 of the pipeline:
+
 ```bash
+source ../../config/config.sh
+
 # 1. type every assembly (SLURM array, 55 tasks x 100 isolates)
 mkdir -p logs
-sbatch run_ezclermont.sh
+sbatch -p <partition> -A <account> run_ezclermont.sh
 
 # 2. collect, and cross-tabulate against the clusters
 python3 collect_phylogroups.py \
-    --clermont-dir clermont_out \
-    --clusters    ../05_clusters/cluster_assignments.tsv \
-    --tree-json   ../04_tree/tree_data_5468.json \
-    --prefix      phylo
+    --clermont-dir "$BASE/phylogroups/clermont_out" \
+    --clusters     "$BASE/tree_height_clusters/cluster_assignments.tsv" \
+    --tree-json    "$BASE/tree_height_clusters/tree_data_5468.json" \
+    --prefix       "$BASE/phylogroups/phylo"
 ```
+
+Figure 1 reads `$BASE/phylogroups/phylo_phylogroups.tsv`, so keep that prefix.
 
 `run_ezclermont.sh` reads `assembly_list_5468.txt` — the same file Bifrost is
 given — so the cohort is defined in one place. It skips isolates already
@@ -36,7 +42,7 @@ ids are the assembly filename stem, matching `cluster_assignments.tsv`.
 
 ### Outputs
 
-Written to the working directory, not to this repository.
+Written to `$BASE/phylogroups/`, not to this repository.
 
 | File | Contents |
 |------|----------|

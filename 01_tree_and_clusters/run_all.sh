@@ -7,7 +7,7 @@ source ../config/config.sh
 
 CLUSTER_DIR="$BASE/tree_height_clusters"
 CLUSTERS_TSV="$CLUSTER_DIR/cluster_assignments.tsv"
-WARD_TSV="$BASE/one_health_amr/cluster_ward_k20.tsv"
+WARD_TSV="$BASE/one_health_amr/cluster_ward_k${TARGET_K}.tsv"
 PHYLO_DIR="$BASE/phylogroups"
 PHYLO_TSV="$PHYLO_DIR/phylo_phylogroups.tsv"
 EZCLERMONT="${EZCLERMONT:-ezclermont}"
@@ -33,7 +33,7 @@ echo "$(date '+%H:%M:%S') Step 6: relabel, midpoint root, build figure JSON"
 "$PYTHON" 04_tree/build_tree_data_5468.py
 
 echo "$(date '+%H:%M:%S') Step 7: Ward clusters (comparison partition)"
-"$PYTHON" 05_clusters/build_ward_clusters.py --phylip "$DIST_PHYLIP" --out "$WARD_TSV"
+"$PYTHON" 05_clusters/build_ward_clusters.py --phylip "$DIST_PHYLIP" --out "$WARD_TSV" -k "$TARGET_K"
 
 echo "$(date '+%H:%M:%S') Step 8: tree-height clusters"
 "$PYTHON" 05_clusters/build_tree_height_clusters.py
@@ -63,6 +63,7 @@ echo "$(date '+%H:%M:%S') validation"
 "$PYTHON" validation/check_tree_cluster_fit.py \
     --tree "$TREE_ROOTED" --clusters "$CLUSTERS_TSV"
 "$PYTHON" validation/check_height_cut.py \
-    --tree "$TREE_ROOTED" --clusters "$CLUSTERS_TSV" --threshold 0.0616
+    --tree "$TREE_ROOTED" --clusters "$CLUSTERS_TSV" \
+    --threshold "$(cat "$CLUSTER_DIR/cluster_threshold.txt")"
 
 echo "=== $(date '+%F %H:%M:%S') all done ==="

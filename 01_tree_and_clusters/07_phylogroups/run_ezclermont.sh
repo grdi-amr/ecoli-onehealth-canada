@@ -16,7 +16,9 @@
 # the rest of the pipeline (and by cluster_assignments.tsv).
 #
 # Submit:
-#   sbatch run_ezclermont.sh
+#   mkdir -p logs
+#   sbatch -p <partition> -A <account> run_ezclermont.sh
+# with ECOLI_BASE exported, or config/config.sh sourced, in the submitting shell.
 # Re-submit after a partial run: already-written outputs are skipped.
 # ---------------------------------------------------------------------------
 #SBATCH --array=0-54
@@ -27,8 +29,6 @@
 #SBATCH --job-name=ezclermont_5468
 #SBATCH --error=logs/ezclermont_%a.err
 #SBATCH --output=logs/ezclermont_%a.out
-#SBATCH -p NMLResearch
-#SBATCH -A grdiamr2
 
 set -uo pipefail
 
@@ -37,8 +37,8 @@ set -uo pipefail
 # names (ASSEMBLY_LIST, CHUNK, OUTDIR, BASE ...) and a sourced value would
 # otherwise silently override these: that is exactly how an earlier run ended
 # up reading the repository directory instead of the data directory.
-EZC_BASE="${EZC_BASE:-${ECOLI_BASE:-/Drives/O/USERS/gwajnber/ecoli_analysis}}"
-EZC_LIST="${EZC_LIST:-$EZC_BASE/bifrost_snp_5468/assembly_list_5468.txt}"
+EZC_BASE="${EZC_BASE:-${ECOLI_BASE:-$HOME/ecoli_analysis}}"
+EZC_LIST="${EZC_LIST:-${ECOLI_WORK_DIR:-$EZC_BASE/bifrost_snp_5468}/assembly_list_5468.txt}"
 EZC_OUTDIR="${EZC_OUTDIR:-$EZC_BASE/phylogroups/clermont_out}"
 EZC_LOGDIR="${EZC_LOGDIR:-$EZC_BASE/phylogroups/logs}"
 EZC_CHUNK="${EZC_CHUNK:-100}"      # isolates per array task

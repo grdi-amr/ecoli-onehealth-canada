@@ -15,13 +15,14 @@ from Bio import Phylo
 
 sys.setrecursionlimit(50000)
 
-BASE     = pathlib.Path(os.environ.get("ECOLI_BASE", "/Drives/O/USERS/gwajnber/ecoli_analysis"))
-TREE_NWK = BASE / "bifrost_snp_5468/unitig_tree_5468.nwk"
+BASE     = pathlib.Path(os.environ.get("ECOLI_BASE", os.path.expanduser("~/ecoli_analysis")))
+WORK_DIR = pathlib.Path(os.environ.get("ECOLI_WORK_DIR", BASE / "bifrost_snp_5468"))
+TREE_NWK = WORK_DIR / "unitig_tree_5468.nwk"
 META_CSV = BASE / "pyseer/publication_figures/supp_table_S1_metadata_5468.csv"
 CSNIP    = BASE / "human_cipars/human_csnip_metadata.csv"
 STEC     = BASE / "food_water_stec/metadata.csv"
 OUT_JSON = BASE / "tree_height_clusters/tree_data_5468.json"
-OUT_NWK  = BASE / "bifrost_snp_5468/unitig_tree_5468_rooted.nwk"
+OUT_NWK  = WORK_DIR / "unitig_tree_5468_rooted.nwk"
 
 SECTOR_CODE = {"Human": "H", "Food": "F", "Animal": "A", "Environmental": "E"}
 REGION_CODE = {

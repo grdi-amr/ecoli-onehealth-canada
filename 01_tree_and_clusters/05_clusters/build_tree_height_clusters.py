@@ -11,9 +11,10 @@ internal_depths[k-1].
 Outputs in tree_height_clusters/:
   cluster_assignments.tsv    isolate_id, tree_cluster_id
   cluster_stats.tsv          per-cluster stats + contiguity
+  cluster_threshold.txt      the branch-length cut, for check_height_cut.py
   itol_colorstrip.txt        iTOL DATASET_COLORSTRIP annotation
   threshold_scan.pdf/png     cluster count vs threshold
-  comparison_ward.tsv        ARI + size comparison vs Ward k=20
+  comparison_ward.tsv        ARI + size comparison vs Ward at the same k
   comparison_figure.pdf/png  side-by-side size + ARI figure
 """
 import os, sys, bisect
@@ -29,14 +30,15 @@ import pathlib
 
 sys.setrecursionlimit(50000)
 
-BASE     = pathlib.Path(os.environ.get("ECOLI_BASE", "/Drives/O/USERS/gwajnber/ecoli_analysis"))
-TREE     = BASE / "bifrost_snp_5468/unitig_tree_5468_rooted.nwk"
-WARD     = BASE / "one_health_amr/cluster_ward_k20.tsv"
+BASE     = pathlib.Path(os.environ.get("ECOLI_BASE", os.path.expanduser("~/ecoli_analysis")))
+WORK_DIR = pathlib.Path(os.environ.get("ECOLI_WORK_DIR", BASE / "bifrost_snp_5468"))
+TREE     = WORK_DIR / "unitig_tree_5468_rooted.nwk"
 HUM      = BASE / "human_cipars/human_csnip_metadata.csv"
 OUT      = BASE / "tree_height_clusters"
 OUT.mkdir(exist_ok=True)
 
-TARGET_K = 20
+TARGET_K = int(os.environ.get("TARGET_K", 20))
+WARD     = BASE / f"one_health_amr/cluster_ward_k{TARGET_K}.tsv"
 
 CLU_PALETTE = [
     "#4e79a7","#f28e2b","#e15759","#76b7b2","#59a14f",
@@ -53,7 +55,7 @@ for tip in tree.get_terminals():
     tip.name = os.path.basename(tip.name).replace(".fa", "")
 
 n_tips = tree.count_terminals()
-print(f"  {n_tips} tips  (pre-rooted at midpoint by build_tree_data_5343.py)")
+print(f"  {n_tips} tips  (pre-rooted at midpoint by build_tree_data_5468.py)")
 
 # ── 2. Iterative depth computation ───────────────────────────────────────────
 print("Computing node depths...", flush=True)
@@ -199,6 +201,7 @@ asgn_df = pd.DataFrame({'isolate_id': list(iso_to_cluster.keys()),
                          'tree_cluster_id': list(iso_to_cluster.values())})
 asgn_df.sort_values('isolate_id').to_csv(OUT / "cluster_assignments.tsv", sep='\t', index=False)
 print(f"\nSaved: cluster_assignments.tsv ({len(asgn_df)} rows)")
+(OUT / "cluster_threshold.txt").write_text(f"{T_final:.8f}\n")
 
 # ── 7. iTOL color-strip dataset ───────────────────────────────────────────────
 cid_list = [f"TC{i:02d}" for i in range(1, actual_k + 1)]
@@ -222,8 +225,8 @@ for iso, cid in sorted(iso_to_cluster.items()):
 (OUT / "itol_colorstrip.txt").write_text("\n".join(itol_lines) + "\n")
 print(f"Saved: itol_colorstrip.txt")
 
-# ── 8. Comparison with Ward k=20 ─────────────────────────────────────────────
-print("\nComparing with Ward k=20 clusters...", flush=True)
+# ── 8. Comparison with Ward at the same k ─────────────────────────────────────────────
+print(f"\nComparing with Ward k={TARGET_K} clusters...", flush=True)
 ward_df = pd.read_csv(WARD, sep='\t')
 hum_df  = pd.read_csv(HUM, dtype=str)
 srr_to_nml = dict(zip(hum_df['srr_run'], hum_df['nmlpid']))
@@ -256,7 +259,7 @@ comp_rows = []
 for cid in sorted(set(ward_sizes.index) | set(tc_sizes.index)):
     comp_rows.append({
         'cluster': cid,
-        'ward_k20_size': ward_sizes.get(cid, 0),
+        f'ward_k{TARGET_K}_size': ward_sizes.get(cid, 0),
         'tree_height_size': tc_sizes.get(cid, 0),
     })
 comp_df = pd.DataFrame(comp_rows)
@@ -267,16 +270,17 @@ fig, axes = plt.subplots(1, 2, figsize=(14, 5))
 
 # Left: side-by-side cluster sizes
 ax = axes[0]
-wards = [ward_sizes.get(f"C{i:02d}", 0) for i in range(1, 21)]
-trees = [tc_sizes.get(f"TC{i:02d}", 0) for i in range(1, actual_k + 1)]
-x = np.arange(20)
-ax.bar(x - 0.2, wards, 0.4, color="#0072B2", alpha=0.8, label="Ward k=20")
-ax.bar(x + 0.2, trees, 0.4, color="#E69F00", alpha=0.8, label="Tree-height k=20")
+n_bars = max(TARGET_K, actual_k)
+wards = [ward_sizes.get(f"C{i:02d}", 0) for i in range(1, n_bars + 1)]
+trees = [tc_sizes.get(f"TC{i:02d}", 0) for i in range(1, n_bars + 1)]
+x = np.arange(n_bars)
+ax.bar(x - 0.2, wards, 0.4, color="#0072B2", alpha=0.8, label=f"Ward k={TARGET_K}")
+ax.bar(x + 0.2, trees, 0.4, color="#E69F00", alpha=0.8, label=f"Tree-height k={actual_k}")
 ax.set_xticks(x)
-ax.set_xticklabels([f"C{i:02d}" if i%4==1 else "" for i in range(1,21)], fontsize=8)
+ax.set_xticklabels([f"C{i:02d}" if i%4==1 else "" for i in range(1, n_bars + 1)], fontsize=8)
 ax.set_xlabel("Cluster rank (by size)", fontsize=10)
 ax.set_ylabel("Number of isolates", fontsize=10)
-ax.set_title("Cluster size: Ward k=20 vs Tree-height k=20", fontsize=11)
+ax.set_title(f"Cluster size: Ward k={TARGET_K} vs Tree-height k={actual_k}", fontsize=11)
 ax.legend(fontsize=9)
 
 # Right: ARI text + description
@@ -284,7 +288,7 @@ ax2 = axes[1]
 ax2.axis('off')
 summary_text = (
     f"Adjusted Rand Index\n"
-    f"Ward k=20 vs Tree-height k=20\n\n"
+    f"Ward k={TARGET_K} vs Tree-height k={actual_k}\n\n"
     f"ARI = {ari:.4f}\n\n"
     f"ARI interpretation:\n"
     f"  1.0 = identical partitions\n"

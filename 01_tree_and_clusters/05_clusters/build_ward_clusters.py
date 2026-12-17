@@ -12,8 +12,8 @@ Memory: the square matrix is ~240 MB at float64 for 5,468 isolates and the
 condensed form another ~120 MB; SciPy's ward linkage adds its own working
 space. Run on a compute node, not the login node:
 
-    srun -p NMLResearch -A grdiamr2 --cpus-per-task=4 --mem-per-cpu=8G \
-         --time=01:00:00 --pty bash
+    srun -p <partition> -A <account> --cpus-per-task=4 \
+         --mem-per-cpu=8G --time=01:00:00 --pty bash
     python3 build_ward_clusters.py
 """
 import argparse
@@ -26,13 +26,17 @@ from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import squareform
 
 BASE = os.environ.get("ECOLI_BASE", os.path.expanduser("~/ecoli_analysis"))
+WORK_DIR = os.environ.get("ECOLI_WORK_DIR", f"{BASE}/bifrost_snp_5468")
 
 p = argparse.ArgumentParser()
 p.add_argument("--phylip",
-               default=f"{BASE}/bifrost_snp_5468/unitig_distances_5468.phylip")
-p.add_argument("--out", default=f"{BASE}/one_health_amr/cluster_ward_k20.tsv")
-p.add_argument("-k", type=int, default=20)
+               default=f"{WORK_DIR}/unitig_distances_5468.phylip")
+p.add_argument("--out", default=None,
+               help="default: one_health_amr/cluster_ward_k<K>.tsv")
+p.add_argument("-k", type=int, default=int(os.environ.get("TARGET_K", 20)))
 a = p.parse_args()
+if a.out is None:
+    a.out = f"{BASE}/one_health_amr/cluster_ward_k{a.k}.tsv"
 
 # ── read the PHYLIP distance matrix ──────────────────────────────────────────
 print(f"Reading {a.phylip} ...", flush=True)

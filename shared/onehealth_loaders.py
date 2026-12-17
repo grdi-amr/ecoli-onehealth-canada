@@ -24,7 +24,7 @@ has the FWSEC ID in col 1 plus the accession on the same row.
 import json, os, re, collections
 import pandas as pd
 
-BASE            = "/Drives/O/USERS/gwajnber/ecoli_analysis"
+BASE            = os.environ.get("ECOLI_BASE", os.path.expanduser("~/ecoli_analysis"))
 AMR_XLSX        = f"{BASE}/one_health_amr/ecoli_combined_amr_normalized.xlsx"
 HUMAN_JSON      = f"{BASE}/human_cipars/output.json"
 CSNIP_META      = f"{BASE}/human_cipars/human_csnip_metadata.csv"
