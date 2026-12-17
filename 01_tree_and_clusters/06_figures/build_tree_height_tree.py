@@ -154,7 +154,9 @@ phylo_color = {g: PHYLO_PALETTE.get(g, "#cccccc") for g in phylo_ids}
 
 phylo_map_js   = "{" + ",".join(f'"{k}":"{v}"' for k, v in phylo_for.items()) + "}"
 phylo_color_js = "{" + ",".join(f'"{g}":"{c}"' for g, c in phylo_color.items()) + "}"
-phylo_ids_js   = "[" + ",".join(f'"{g}"' for g in phylo_ids) + "]"
+_PHY_LEGEND_OMIT = {"U/cryptic", "EC_control_fail"}  # 2 and 1 isolates
+phylo_ids_js   = "[" + ",".join(f'"{g}"' for g in phylo_ids
+                                if g not in _PHY_LEGEND_OMIT) + "]"
 
 html = f"""\
 <!DOCTYPE html>
@@ -285,7 +287,7 @@ body {{
   <button onclick="exportPNG(600)">&#8615; PNG 600 dpi</button>
   <button id="pub-toggle" onclick="togglePubMode()">Publication mode: ON</button>
 </div>
-<svg id="chart" viewBox="0 0 1000 1110" preserveAspectRatio="xMidYMid meet"></svg>
+<svg id="chart" viewBox="0 0 1000 1130" preserveAspectRatio="xMidYMid meet"></svg>
 <div id="legend"></div>
 <div id="tooltip"></div>
 
@@ -552,7 +554,7 @@ const TC_IDS = ["TC01","TC02","TC03","TC04","TC05","TC06","TC07","TC08",
                 "TC17","TC18","TC19","TC20"];
 const TC_COL_COUNT = 10;
 const TC_ITEM_W = 58;
-const TC_ROW_Y = 993;
+const TC_ROW_Y = 1049;
 
 svgLegG.append("text")
   .attr("x", CX - (TC_COL_COUNT * TC_ITEM_W) / 2)
@@ -579,9 +581,9 @@ TC_IDS.forEach((cid, i) => {{
 
 // --- PHYLOGROUP LEGEND (below the cluster legend) --------------------------
 const PHY_IDS = {phylo_ids_js};
-const PHY_ITEM_W  = 74;
+const PHY_ITEM_W  = 58;
 const PHY_COL_CNT = 10;
-const PHY_ROW_Y   = 1049;
+const PHY_ROW_Y   = 993;
 
 svgLegG.append("text")
   .attr("x", CX - (PHY_COL_CNT * PHY_ITEM_W) / 2)
