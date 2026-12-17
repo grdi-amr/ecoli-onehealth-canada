@@ -25,7 +25,6 @@ Usage:
 
 import argparse
 import os
-import re
 import sys
 from collections import Counter, defaultdict
 from glob import glob
@@ -60,7 +59,8 @@ def parse_one(path):
 
     EzClermont writes the experiment name and the phylogroup on one line.
     Tolerant of tab- or space-separated, and of a bare phylogroup with no
-    name, in which case the id comes from the filename.
+    name, in which case the id comes from the filename. Some phylogroup labels
+    contain spaces ("E or cladeI"), so the label itself is never split.
     """
     stem = os.path.basename(path)
     for suffix in (".clermont.txt", ".clermont", ".txt"):
@@ -78,8 +78,12 @@ def parse_one(path):
         return stem, None, "empty"
 
     line = lines[0]
-    parts = re.split(r"\t+|\s{2,}|\s+", line)
-    parts = [p for p in parts if p]
+    if line in KNOWN:
+        return stem, line, None
+    if "\t" in line:
+        parts = [p.strip() for p in line.split("\t") if p.strip()]
+    else:
+        parts = line.split(None, 1)
 
     if len(parts) >= 2:
         return parts[0], parts[-1], None

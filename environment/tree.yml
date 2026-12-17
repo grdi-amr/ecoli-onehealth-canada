@@ -1,4 +1,4 @@
-# Distances, tree building, rooting, clustering, figures (steps 4-8).
+# Distances, tree building, rooting, clustering, figures (steps 4-8, 10).
 name: tree_env
 channels: [conda-forge, bioconda]
 dependencies:
@@ -9,3 +9,5 @@ dependencies:
   - quicktree=2.5
   - biopython=1.88
   - matplotlib
+  - scikit-learn
+  - openpyxl                   # .xlsx input in shared/onehealth_loaders.py

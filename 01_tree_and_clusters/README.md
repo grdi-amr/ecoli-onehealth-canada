@@ -15,10 +15,14 @@ compacted de Bruijn graph, and the tree-height clustering derived from it.
 | 4 | `03_distances/run_distances.sh` | `unitig_distances_5468.phylip` — pairwise Hamming |
 | 5 | `04_tree/build_nj.sh` | `unitig_tree_5468.nwk` — unrooted NJ tree |
 | 6 | `04_tree/build_tree_data_5468.py` | `unitig_tree_5468_rooted.nwk` — relabelled and midpoint-rooted — plus `tree_data_5468.json` for Figure 1 |
-| 7 | `05_clusters/build_tree_height_clusters.py` | `cluster_assignments.tsv` — TC01–TC20 |
-| 8 | `06_figures/build_tree_height_tree.py` | Figure 1 |
+| 7 | `05_clusters/build_ward_clusters.py` | `cluster_ward_k20.tsv` — Ward partition, for the ARI comparison in step 8 |
+| 8 | `05_clusters/build_tree_height_clusters.py` | `cluster_assignments.tsv` — TC01–TC20 |
+| 9 | `07_phylogroups/run_ezclermont.sh`, `collect_phylogroups.py` | `phylo_phylogroups.tsv` — Clermont phylogroups, for the Figure 1 ring |
+| 10 | `06_figures/build_tree_height_tree.py` | Figure 1 |
 
-Run end to end with `./run_all.sh`, or each step individually.
+Run end to end with `./run_all.sh`, or each step individually. `run_all.sh`
+reuses an existing `phylo_phylogroups.tsv`; without one it types every genome
+serially, so on a cluster submit `run_ezclermont.sh` as an array beforehand.
 
 ### Note on provenance
 
@@ -215,8 +219,10 @@ height cut         PASS  (deepest backbone node 0.061090,
 | quicktree | 2.5 | 5 |
 | Biopython | 1.88 | 6, validation |
 | numpy | 2.1.2 | 4 |
-| pandas | 2.2.3 | 4, 6, 7, 8 |
+| pandas | 2.2.3 | 4, 6, 7, 8, 10 |
 | scipy | 1.18.1 | 7 |
+| scikit-learn | unpinned | 8 |
+| EzClermont | 1.0.0 | 9 |
 | ete3 | 3.1.3 | — |
 
 Environment files are in `environment/`. Set tool paths in `config/config.sh`

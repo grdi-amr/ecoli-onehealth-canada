@@ -233,6 +233,14 @@ ward_map = dict(zip(ward_df['isolate_id'], ward_df['cluster_id']))
 # Intersection
 common = set(iso_to_cluster) & set(ward_map)
 print(f"  Common isolates: {len(common)}")
+if not common:
+    # adjusted_rand_score([], []) is 1.0, i.e. "identical partitions"
+    sys.exit(f"ERROR: no isolate ids shared between the tree and {WARD}.\n"
+             f"  tree id: {next(iter(iso_to_cluster), None)!r}   "
+             f"Ward id: {next(iter(ward_map), None)!r}")
+if len(common) < len(iso_to_cluster):
+    print(f"  WARNING: {len(iso_to_cluster) - len(common)} tree isolates are not in "
+          f"the Ward table; the ARI covers only the {len(common)} shared")
 
 tc_labels   = [iso_to_cluster[i] for i in sorted(common)]
 ward_labels = [ward_map[i]        for i in sorted(common)]
